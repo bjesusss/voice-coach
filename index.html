@@ -87,6 +87,11 @@ h2{margin:0;font-size:17px;letter-spacing:-.01em}
 .corr{background:var(--oks);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:16px;line-height:1.7}
 .corr small{display:block;font-size:12px;font-weight:700;color:var(--ok);margin-bottom:2px}
 .gst{font-size:14px;color:var(--sub);margin-top:10px}
+.warn{margin:6px 0 0;font-size:14px;color:var(--bad);font-weight:600}
+.ref{font-size:17px;line-height:1.8;margin-top:10px}
+.ref .ok{color:var(--ok)}.ref .miss{color:var(--bad);background:var(--bads);text-decoration:line-through}.ref .bad{color:var(--unc);background:var(--uncs);font-weight:700}
+.acc{font-size:15px;font-weight:700;margin-top:8px}
+textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;font-family:inherit;background:var(--bg);color:var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub);margin-bottom:6px}
 .st{padding:12px 0;border-top:1px solid var(--line)}
 .st:first-of-type{border-top:0}
@@ -138,6 +143,11 @@ h2{margin:0;font-size:17px;letter-spacing:-.01em}
 <section id="v-rec" class="view on">
 <div class="goal"><div class="bar"><span id="gBar"></span></div><small id="gTxt">0 / 20회</small></div>
 <div class="card">
+<div class="ch"><h2>읽을 원문 (선택)</h2><span class="badge">정확한 지적용</span></div>
+<textarea id="refTxt" rows="3" placeholder="읽을 영어 지문을 붙여 넣으면, 낭독 후 빠뜨린 단어와 잘못 읽은 단어를 정확히 짚어 줍니다."></textarea>
+<div class="btns" style="margin-top:8px"><button class="btn ghost" id="refClr">원문 지우기</button></div>
+</div>
+<div class="card">
 <div class="ch"><h2>낭독 녹음</h2><span class="badge">녹음 1회 10P</span></div>
 <div class="recwrap">
 <button id="recBtn" class="rec" aria-label="녹음 시작"><span></span></button>
@@ -166,6 +176,7 @@ h2{margin:0;font-size:17px;letter-spacing:-.01em}
 <div><b id="sUnc">–</b><span>불명확 단어</span></div>
 </div>
 <ul class="fb" id="fbList"></ul>
+<div id="refOut"></div>
 <div id="uncChips"></div>
 <p class="muted">음성 인식이 단어를 얼마나 확신했는지와 속도로 만든 학습용 피드백입니다. 음소 하나하나를 재는 전문 발음 채점은 아닙니다. 노란 단어는 눌러서 원어민 발음과 비교해 보세요.</p>
 </div>
@@ -203,7 +214,6 @@ h2{margin:0;font-size:17px;letter-spacing:-.01em}
 </section>
 </main>
 <div class="toast" id="toast"></div>
-<script src="https://cdn.jsdelivr.net/npm/compromise@14.10.0/builds/compromise.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -319,6 +329,25 @@ out.push({t:p,c:s.c,u:s.u||[],p:s.p||{}});
 });
 return out;
 }
+const VOW=/^[aeiou]/;
+function issues(sent){
+const W=sent.split(/\s+/).map(norm).filter(Boolean),out=[];
+const S3=new Set(['he','she','it']);
+for(let i=0;i<W.length-1;i++){
+const a=W[i],b=W[i+1];
+if(S3.has(a)&&VB.has(b)&&!MOD.has(b))out.push('"'+a+' '+b+'": 주어가 3인칭 단수(he/she/it)이고 현재라면 동사에 -s를 붙여 "'+a+' '+(b.endsWith('y')&&!/[aeiou]y$/.test(b)?b.slice(0,-1)+'ies':/(s|sh|ch|x|o)$/.test(b)?b+'es':b+'s')+'"가 됩니다.');
+if(S3.has(a)&&(b==='have'||b==='do'||b==='are'))out.push('"'+a+' '+b+'": 3인칭 단수 주어에는 '+(b==='have'?'has':b==='do'?'does':'is')+'를 씁니다.');
+if((a==='i'||a==='you'||a==='we'||a==='they')&&(b==='has'||b==='does'||b==='is'||b==='was'&&a!=='i'))out.push('"'+a+' '+b+'": 주어와 동사 수가 맞지 않습니다.');
+if((a==='many'||a==='several'||a==='few'||a==='these'||a==='those'||a==='two'||a==='three')&&!/s$/.test(b)&&!['people','children','men','women','of','more','times'].includes(b)&&b.length>2&&!VB.has(b))out.push('"'+a+' '+b+'": '+a+' 뒤에는 복수 명사가 옵니다 ('+b+'s 등).');
+if((a==='every'||a==='each'||a==='a'||a==='an'||a==='one'||a==='this'||a==='that')&&/[^s]s$/.test(b)&&b.length>3&&!['news','class','glass','bus','this','plus','focus','always'].includes(b))out.push('"'+a+' '+b+'": '+a+' 뒤에는 단수 명사가 옵니다 ('+b.slice(0,-1)+').');
+if(a==='a'&&VOW.test(b)&&!/^(uni|use|usu|eu|one|once)/.test(b))out.push('"a '+b+'": 모음 소리 앞에서는 "an '+b+'"이 됩니다.');
+if(a==='an'&&!VOW.test(b)&&!/^h(our|onest|onor)/.test(b))out.push('"an '+b+'": 자음 소리 앞에서는 "a '+b+'"가 됩니다.');
+if((a==='did'||a==='does'||a==='do'||a==='to'||MOD.has(a))&&/ed$/.test(b)&&vbase(b))out.push('"'+a+' '+b+'": '+a+' 뒤에는 동사원형('+vbase(b)+')을 씁니다.');
+}
+if(W.length>30)out.push('문장이 '+W.length+'단어로 깁니다. 두 문장으로 나누면 더 자연스럽습니다.');
+if(!ownTerms(sent).some(isV))out.push('동사가 보이지 않습니다. 완전한 문장인지 확인하세요.');
+return [...new Set(out)];
+}
 const sentHTML=s=>'<span class="s'+(s.c>0&&s.c<0.6?' low':'')+'">'+s.t.split(' ').map(w=>{const n=norm(w);return n?'<span class="w'+(s.u.includes(n)?' unc':'')+'">'+esc(w)+'</span>':esc(w)}).join(' ')+'</span>';
 const textOf=ss=>ss.map(s=>s.t).join(' ');
 const wc=t=>t.split(/\s+/).filter(w=>norm(w)).length;
@@ -337,7 +366,7 @@ doneSegs=all;instSegs=[];interim='';
 const ss=toSentences(all);
 if(!ss.length){$('tx').innerHTML='<span class="ph">녹음하면 내가 읽은 문장이 여기에 그대로 적힙니다.</span>';$('wCnt').textContent='0 words';status(err||'인식된 말이 없어 기록하지 않았습니다. 마이크 가까이에서 또박또박 읽어 보세요.',true);showFallback();return}
 const sec=Math.max(1,Math.round((Date.now()-t0)/1000)),words=wc(textOf(ss));
-const s={t:Date.now(),d:day(),ss,sec,words,wpm:Math.round(words/(sec/60)),g:null,pts:10};
+const s={t:Date.now(),d:day(),ss,sec,words,wpm:Math.round(words/(sec/60)),g:null,pts:10,ref:(S.ref||'').trim()};
 S.sessions.push(s);if(S.sessions.length>2000)S.sessions=S.sessions.slice(-2000);save();
 status(err||'저장하고 분석했습니다. +10P',!!err);
 renderGoal();if(todayN()===S.goal)toast('오늘 목표 '+S.goal+'회를 채웠습니다');
@@ -361,13 +390,29 @@ else fb.push('속도가 빠른 편입니다('+s.wpm+' WPM). 쉼표와 마침표�
 if(conf!=null)fb.push(conf>=85?'인식 선명도가 높습니다. 단어가 또렷하게 전달되고 있습니다.':conf>=65?'대체로 잘 들리지만 일부 구간이 흐립니다. 노란 줄이 있는 문장을 다시 읽어 보세요.':'인식이 자주 흔들렸습니다. 마이크와 거리를 줄이고 단어 끝소리까지 끝까지 발음해 보세요.');
 if(low)fb.push('불명확하게 들린 문장 '+low+'개는 왼쪽에 노란 줄로 표시했습니다.');
 const pts=[],seen=new Set();
+let refHTML='';
+if(s.ref&&wc(s.ref)>=2){
+const R=s.ref.split(/\s+/).filter(w=>norm(w)),Rn=R.map(norm),H=textOf(s.ss).split(/\s+/).map(norm).filter(Boolean);
+const {ok,pair}=align(Rn,H);
+const last=ok.lastIndexOf(true),read=last+1,m=ok.filter(Boolean).length;
+const acc=read?Math.round(m/read*100):0,prog=Math.round(read/Rn.length*100);
+const miss=[],wrong=[];
+R.forEach((w,i)=>{if(i<read&&!ok[i]){if(pair[i])wrong.push([Rn[i],pair[i]]);else miss.push(clean(w))}});
+refHTML='<div style="font-size:13px;font-weight:700;color:var(--sub);margin-top:14px">원문 대조 · 초록 맞음 · 노랑 다르게 읽음 · 빨강 빠뜨림</div><div class="ref">'+R.map((w,i)=>'<span class="'+(ok[i]?'ok':i>=read?'':pair[i]?'bad':'miss')+'">'+esc(w)+'</span>').join(' ')+'</div><div class="acc">정확도 '+acc+'% · 완독률 '+prog+'%'+(miss.length?' · 빠뜨린 단어 '+miss.length+'개':'')+(wrong.length?' · 다르게 읽은 단어 '+wrong.length+'개':'')+'</div>';
+fb.push(acc>=95?'원문과 거의 일치합니다('+acc+'%). 이제 속도와 억양을 올려 보세요.':acc>=80?'원문과 '+acc+'% 일치합니다. 노란·빨간 단어를 집중해서 다시 읽으세요.':'원문과 '+acc+'%만 일치합니다. 한 문장씩 천천히 끊어서 다시 읽어 보세요.');
+if(miss.length)fb.push('빠뜨린 단어: '+miss.slice(0,8).join(', ')+(miss.length>8?' 외 '+(miss.length-8)+'개':'')+'. 관사·전치사처럼 짧은 단어를 삼키지 말고 또박또박 넣으세요.');
+wrong.forEach(([w,a])=>{if(!seen.has(w)){seen.add(w);pts.push([w,a])}});
+}
 s.ss.forEach(x=>x.u.forEach(w=>{if(!seen.has(w)&&w.length>1){seen.add(w);pts.push([w,(x.p||{})[w]||''])}}));
-if(!pts.length)s.ss.filter(x=>x.c>0&&x.c<0.75).forEach(x=>x.t.split(' ').map(norm).forEach(w=>{if(!seen.has(w)&&w.length>2&&hard(w)){seen.add(w);pts.push([w,''])}}));
-if(pts.length)fb.push('발음 개선 포인트 '+Math.min(pts.length,10)+'개를 아래에 정리했습니다. 단어를 눌러 원어민 발음을 듣고 따라 해 보세요.');
-else if(conf==null)fb.push('이 브라우저는 인식 확신도를 주지 않아 단어별 발음 포인트를 잡지 못했습니다. PC나 Android의 Chrome에서 더 자세히 나옵니다.');
-else fb.push('헷갈린 단어가 없습니다. 다음엔 조금 더 빠르게, 강세를 살려 읽어 보세요.');
+if(!s.ref){
+const cand=[];textOf(s.ss).split(/\s+/).map(norm).forEach(w=>{if(w.length>2&&!seen.has(w)&&/th|^r|r[aeiou]|l[aeiou]|v|f|z/.test(w)){seen.add(w);cand.push([w,''])}});
+cand.slice(0,Math.max(0,6-pts.length)).forEach(c=>pts.push(c));
+fb.push('원문을 넣지 않아 빠뜨린 단어는 잡지 못했습니다. 위 "읽을 원문" 칸에 지문을 붙여 넣으면 틀린 단어를 정확히 짚어 줍니다.');
+}
+if(pts.length)fb.push('발음 점검 단어 '+Math.min(pts.length,10)+'개를 아래에 정리했습니다. 단어를 눌러 원어민 발음과 비교하고 설명대로 다시 읽으세요.');
+$('refOut').innerHTML=refHTML;
 $('fbList').innerHTML=fb.map(x=>'<li>'+esc(x)+'</li>').join('');
-$('uncChips').innerHTML=pts.slice(0,10).map(([w,a])=>'<div class="pt"><button class="wchip" data-say="'+esc(w)+'">'+esc(w)+'</button><div>'+(a?'<small>인식기가 <b>'+esc(a)+'</b>(으)로도 들었습니다</small>':'')+'<p>'+esc(tip(w,a))+'</p></div></div>').join('');
+$('uncChips').innerHTML=pts.slice(0,10).map(([w,a])=>'<div class="pt"><button class="wchip" data-say="'+esc(w)+'">'+esc(w)+'</button><div>'+(a?'<small>'+(s.ref?'원문 <b>'+esc(w)+'</b> → 들린 말 <b>'+esc(a)+'</b>':'인식기가 <b>'+esc(a)+'</b>(으)로도 들었습니다')+'</small>':'')+'<p>'+esc(tip(w,a))+'</p></div></div>').join('');
 $('fbCard').hidden=false;
 $('gCard').hidden=false;$('gOut').innerHTML='';
 if(s.g)renderGrammar(s.g);else{$('gSt').textContent='관사, 단·복수, 시제, 주어·동사 일치, 전치사, 어순 등을 검사합니다.';$('gBtn').disabled=false}
@@ -386,6 +431,17 @@ iy:'모음 길이: 짧은 i(ship, live)와 긴 ee(sheep, leave)를 구분하세�
 st:'강세: 이 단어의 강세 음절을 더 길고 크게, 나머지 음절은 약하게 줄여 읽어 보세요. 원어민 발음을 듣고 리듬을 따라 하세요.'
 };
 const has=(w,re)=>re.test(w);
+function near(a,b){let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++e>1)return false;if(a.length>b.length)i++;else if(a.length<b.length)j++;else{i++;j++}}return e+(a.length-i)+(b.length-j)<=1}
+function eq(a,b){return a===b||(a.length>=6&&b.length>=6&&Math.abs(a.length-b.length)<=1&&near(a,b))}
+function align(T,H){
+const n=T.length,m=H.length,w=m+1,D=new Uint16Array((n+1)*w);
+for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)D[i*w+j]=eq(T[i],H[j])?D[(i+1)*w+j+1]+1:Math.max(D[(i+1)*w+j],D[i*w+j+1]);
+const ok=new Array(n).fill(false),hm=[];let i=0,j=0;
+while(i<n&&j<m){if(eq(T[i],H[j])&&D[i*w+j]===D[(i+1)*w+j+1]+1){ok[i]=true;hm.push([i,j]);i++;j++}else if(D[(i+1)*w+j]>=D[i*w+j+1])i++;else j++}
+const pair={};let pi=-1,pj=-1;hm.push([n,m]);
+hm.forEach(([a,b])=>{const ti=[],hj=[];for(let x=pi+1;x<a;x++)ti.push(x);for(let y=pj+1;y<b&&y<m;y++)hj.push(y);ti.forEach((x,k)=>{if(k<hj.length&&H[hj[k]]!==T[x])pair[x]=H[hj[k]]});pi=a;pj=b});
+return{ok,pair};
+}
 function hard(w){return /th|r|l|v|f|z|ed$|[^s]s$/.test(w)}
 function tip(w,a){
 if(a){
@@ -440,6 +496,7 @@ const THINK=new Set('think thought believe know knew feel felt guess say said ho
 const SUBJ=new Set('i you he she we they it there'.split(' '));
 const ROLE={S:'주어',V:'동사',O:'목적어',C:'보어',M:'수식어',J:'연결'};
 const Wd=s=>new Set(s.split(' '));
+const TIME=Wd('every each last next yesterday today tomorrow tonight ago daily weekly always sometimes usually often now then soon later');
 const PREP=Wd('about above across after against along among around at behind below beneath beside between beyond by despite down during except for from in inside into like near of off on onto out outside over past through throughout to toward towards under up upon with within without');
 const DET=Wd('a an the this that these those my your his her its our their some any no every each many much few several all both another other');
 const PRON=Wd('i you he she it we they me him us them someone something everyone everything people nobody nothing there myself yourself');
@@ -461,12 +518,14 @@ const n=norm(tok).replace(/'/g,''),g=new Set(),prev=out[i-1];
 if(PREP.has(n)&&!(prev&&prev.g.has('Determiner')))g.add('Preposition');
 else if(SUB.has(n)||CO.has(n))g.add('Conjunction');
 else if(QW.has(n))g.add('QuestionWord');
+else if(n==='every'||n==='each'||n==='last'||n==='next'){g.add('Time');g.add('Determiner')}
 else if(DET.has(n))g.add('Determiner');
 else if(PRON.has(n))g.add('Pronoun');
 else if(BE.has(n)){g.add('Copula');g.add('Verb')}
 else if(MOD.has(n)){g.add('Modal');g.add('Verb')}
 else if(AUXW.has(n)){g.add('Auxiliary');g.add('Verb')}
 else if(n==='not'||n==='never'||/nt$/.test(n)&&tok.includes("'"))g.add('Negative');
+else if(TIME.has(n)&&!DET.has(n)||n==='every'||n==='each')g.add('Time');
 else if(ADV.has(n)||n.length>4&&n.endsWith('ly'))g.add('Adverb');
 else{
 const b=vbase(n),pv=prev&&prev.n,afterDet=prev&&(prev.g.has('Determiner')||prev.g.has('Preposition')&&pv!=='to');
@@ -481,10 +540,7 @@ out.push({w:tok+' ',n,g});
 });
 return out;
 }
-function terms(sent){
-if(window.nlp){try{const r=window.nlp(sent).json()[0];if(r)return r.terms.map(t=>({w:(t.pre||'')+t.text+(t.post||''),n:(t.normal||t.text).toLowerCase(),g:new Set(t.tags)}))}catch(e){}}
-return ownTerms(sent);
-}
+function terms(sent){return ownTerms(sent)}
 const isV=t=>t.g.has('Verb')&&!t.g.has('Gerund')&&!t.g.has('Participle')||t.g.has('Modal')||t.g.has('Auxiliary')||t.g.has('Copula');
 const isPrep=t=>t.g.has('Preposition')&&!t.g.has('Particle');
 const clause=(T,k)=>SUB.has(T[k].n)&&T.slice(k+1).some(isV);
@@ -529,11 +585,11 @@ const rel=!first&&!SUB.has(t.n);const role=(!first||SUB.has(t.n))?'M':(cop?'C':'
 }
 let j=k+1;
 const startTo=t.n==='to'&&k+1<T.length&&T[k+1].g.has('Verb'),startPrep=!startTo&&t.g.has('Preposition');
-while(j<T.length&&!isPrep(T[j])&&!CO.has(T[j].n)&&!clause(T,j)&&!(T[j].n==='to'&&j+1<T.length&&T[j+1].g.has('Verb'))&&!/,\s*$/.test(T[j-1].w))j++;
+while(j<T.length&&!isPrep(T[j])&&!CO.has(T[j].n)&&!(T[j].g.has('Time')&&!T[k].g.has('Time'))&&!clause(T,j)&&!(T[j].n==='to'&&j+1<T.length&&T[j+1].g.has('Verb'))&&!/,\s*$/.test(T[j-1].w))j++;
 const seg=T.slice(k,j);
 if(startPrep)push(seg,'M');
 else if(startTo)push(seg,first&&!cop?'O':'M','to부정사');
-else if(seg.every(x=>x.g.has('Adverb')))push(seg,'M');
+else if(seg.every(x=>x.g.has('Adverb'))||t.g.has('Time'))push(seg,'M',t.g.has('Time')?'시간':null);
 else push(seg,cop?'C':'O');
 first=false;k=j;
 }
@@ -544,7 +600,7 @@ function renderStructure(ss){
 $('sCard').hidden=false;
 $('sOut').innerHTML=ss.slice(0,30).map(s=>{
 const T=terms(s.t);if(!T||!T.length)return'';
-return'<div class="st"><div class="cks">'+merge(chunks(T)).map(([t,r,l])=>'<span class="ck r-'+r+'">'+esc(t)+'<em>'+(r==='J'?'':r+' ')+esc(l||ROLE[r])+'</em></span>').join('')+'</div></div>';
+const iss=issues(s.t);return'<div class="st"><div class="cks">'+merge(chunks(T)).map(([t,r,l])=>'<span class="ck r-'+r+'">'+esc(t)+'<em>'+(r==='J'?'':r+' ')+esc(l||ROLE[r])+'</em></span>').join('')+'</div>'+(iss.length?iss.map(x=>'<p class="warn">'+esc(x)+'</p>').join(''):'<p class="muted" style="margin-top:6px">구조상 눈에 띄는 오류는 없습니다.</p>')+'</div>';
 }).join('');
 }
 const todayN=()=>S.sessions.filter(s=>s.d===day()).length;
@@ -579,7 +635,7 @@ $('resetBtn').addEventListener('click',resetAll);
 $('fbGo').addEventListener('click',()=>{
 const t=$('fbTxt').value.replace(/\s+/g,' ').trim();if(wc(t)<2){toast('두 단어 이상 넣어 주세요');return}
 const ss=toSentences([{t,c:0,u:[],p:{}}]);
-const s={t:Date.now(),d:day(),ss,sec:0,words:wc(t),wpm:0,g:null,pts:10};
+const s={t:Date.now(),d:day(),ss,sec:0,words:wc(t),wpm:0,g:null,pts:10,ref:(S.ref||'').trim()};
 S.sessions.push(s);save();renderGoal();status('저장하고 분석했습니다. +10P');showSession(s);checkGrammar();
 setTimeout(()=>$('fbCard').scrollIntoView({block:'start',behavior:'smooth'}),150);
 });
@@ -599,6 +655,9 @@ $('cNext').addEventListener('click',()=>{if(++cm>11){cm=0;cy++}renderLog()});
 $('rstBtn').addEventListener('click',()=>{$('rstRow').hidden=true;$('rstAsk').hidden=false});
 $('rstNo').addEventListener('click',()=>{$('rstRow').hidden=false;$('rstAsk').hidden=true});
 $('rstYes').addEventListener('click',()=>{S.sessions=[];save();$('rstRow').hidden=false;$('rstAsk').hidden=true;renderGoal();renderLog();toast('기록을 지웠습니다')});
+$('refTxt').value=S.ref||'';
+$('refTxt').addEventListener('input',e=>{S.ref=e.target.value;save()});
+$('refClr').addEventListener('click',()=>{S.ref='';$('refTxt').value='';save();toast('원문을 지웠습니다')});
 const paintLang=()=>document.querySelectorAll('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.l===(S.lang||'en-US')));
 $('langSeg').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b||recording)return;S.lang=b.dataset.l;save();paintLang()});
 paintLang();renderGoal();
