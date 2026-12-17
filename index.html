@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reading Voice Coach</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#f3f4f7;--card:#fff;--ink:#141a2a;--sub:#6a7286;--line:#e4e7ee;--acc:#1e3a8a;--acc2:#2f55d4;--soft:#eef2fc;--ok:#13804b;--oks:#e4f3ea;--bad:#c2312f;--bads:#fcebea;--unc:#b26a00;--uncs:#fff3dc;--rec:#d93636}
+@media(prefers-color-scheme:dark){:root{--bg:#0d111b;--card:#161c2b;--ink:#e9ecf3;--sub:#9aa3b8;--line:#262e42;--acc:#a9bcff;--acc2:#6f8cff;--soft:#1c2540;--ok:#4cc28a;--oks:#12291f;--bad:#ff7a72;--bads:#341716;--unc:#ffbf55;--uncs:#3a2b0c;--rec:#ff5a52}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(env(safe-area-inset-top) + 12px) 16px 0}
+.hrow{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;max-width:720px;margin:0 auto}
+.brand small{display:block;font-size:12px;color:var(--sub);font-weight:600}
+.brand h1{margin:0;font-size:22px;line-height:1.15;letter-spacing:-.02em;font-weight:800}
+.today{text-align:right;font-size:13px;color:var(--sub);white-space:nowrap}
+.today b{font-size:22px;color:var(--acc);font-weight:800}
+.tabs{display:flex;gap:4px;max-width:720px;margin:12px auto 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs button{flex:1;height:40px;border-radius:10px;font-weight:700;font-size:15px;color:var(--sub)}
+.tabs button.on{background:var(--acc);color:var(--card)}
+main{max-width:720px;margin:0 auto;padding:12px 16px calc(env(safe-area-inset-bottom) + 28px)}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+h2{margin:0;font-size:17px;letter-spacing:-.01em}
+.badge{font-size:12px;font-weight:700;color:var(--acc);background:var(--soft);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.muted{color:var(--sub);font-size:13px;margin:10px 0 0;line-height:1.5}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 16px;border-radius:12px;background:var(--soft);color:var(--acc);font-weight:700;font-size:15px}
+.btn svg{width:15px;height:15px}
+.btn.main{background:var(--acc);color:var(--card)}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--sub)}
+.btn.warn{background:var(--bad);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.goal{display:flex;align-items:center;gap:12px;margin:2px 2px 12px}
+.bar{flex:1;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;width:0;background:var(--acc2);border-radius:99px;transition:width .4s}
+.goal small{font-size:13px;color:var(--sub);white-space:nowrap}
+.recwrap{display:flex;align-items:center;gap:16px}
+.rec{flex:none;width:80px;height:80px;border-radius:50%;border:3px solid var(--rec);display:grid;place-items:center;position:relative}
+.rec span{width:32px;height:32px;border-radius:50%;background:var(--rec);transition:all .2s}
+.rec.on span{width:26px;height:26px;border-radius:6px}
+.rec.on::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid var(--rec);opacity:.5;animation:pulse 1.4s infinite}
+@keyframes pulse{from{transform:scale(.9);opacity:.6}to{transform:scale(1.12);opacity:0}}
+.rtime{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.rst{font-size:14px;color:var(--sub)}
+.rst.err{color:var(--bad)}
+.rlbl{font-size:13px;font-weight:700;color:var(--rec)}
+.btn.stop{flex:1;background:var(--rec);color:#fff}
+#resetBtn{flex:none}
+.tx{font-size:18px;line-height:1.8;min-height:60px}
+.tx .s{display:block;margin-bottom:8px}
+.tx .s.low{border-left:3px solid var(--unc);padding-left:8px}
+.tx .w{cursor:pointer;border-radius:4px}
+.tx .w.unc{color:var(--unc);background:var(--uncs);text-decoration:underline dotted;text-underline-offset:4px}
+.tx .int{color:var(--sub)}
+.tx .ph{color:var(--sub);font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:var(--bg);border-radius:12px;padding:12px 6px;text-align:center}
+.stats b{display:block;font-size:24px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--sub)}
+.fb{list-style:none;margin:12px 0 0;padding:0}
+.fb li{position:relative;padding:8px 0 8px 16px;border-top:1px solid var(--line);font-size:15px}
+.fb li::before{content:"";position:absolute;left:2px;top:17px;width:6px;height:6px;border-radius:50%;background:var(--acc2)}
+.wchip{flex:none;height:36px;padding:0 12px;border-radius:10px;background:var(--uncs);color:var(--unc);font-weight:700;font-size:15px}
+.pt{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.pt small{display:block;font-size:12px;color:var(--sub)}
+.pt small b{color:var(--unc)}
+.pt p{margin:2px 0 0;font-size:14px;line-height:1.55}
+.lang{display:flex;gap:6px;margin-top:14px}
+.lang button{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--sub)}
+.lang button.on{background:var(--soft);color:var(--acc);border-color:transparent}
+.gtext{font-size:17px;line-height:1.8;margin-top:12px}
+.gtext mark{background:var(--bads);color:var(--bad);border-bottom:2px solid var(--bad);border-radius:3px;padding:0 1px}
+.gi{padding:12px 0;border-top:1px solid var(--line)}
+.gi .ty{font-size:12px;font-weight:700;color:var(--bad)}
+.gi .fix{font-size:16px;margin:2px 0}
+.gi .fix s{color:var(--bad)}
+.gi .fix b{color:var(--ok)}
+.gi p{margin:0;font-size:13px;color:var(--sub)}
+.corr{background:var(--oks);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:16px;line-height:1.7}
+.corr small{display:block;font-size:12px;font-weight:700;color:var(--ok);margin-bottom:2px}
+.gst{font-size:14px;color:var(--sub);margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--sub);margin-bottom:6px}
+.st{padding:12px 0;border-top:1px solid var(--line)}
+.st:first-of-type{border-top:0}
+.cks{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:flex-start}
+.ck{display:inline-flex;flex-direction:column;border-radius:8px;padding:5px 8px;font-size:15px;line-height:1.35;border-bottom:3px solid}
+.ck em{font-style:normal;font-size:11px;font-weight:700;margin-top:2px}
+.r-S{background:rgba(47,85,212,.1);border-color:#2f55d4}.r-S em{color:#2f55d4}
+.r-V{background:rgba(205,50,47,.1);border-color:#cd322f}.r-V em{color:#cd322f}
+.r-O{background:rgba(19,128,75,.11);border-color:#13804b}.r-O em{color:#13804b}
+.r-C{background:rgba(124,58,237,.1);border-color:#7c3aed}.r-C em{color:#7c3aed}
+.r-M{background:rgba(120,130,150,.12);border-color:#8a93a6}.r-M em{color:#8a93a6}
+.r-J{border-color:transparent;color:var(--sub)}.r-J em{color:var(--sub)}
+@media(prefers-color-scheme:dark){.r-S em{color:#8aa4ff}.r-V em{color:#ff8a85}.r-O em{color:#5fd39b}.r-C em{color:#b79bff}}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.kpi b{display:block;font-size:22px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--sub)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;height:44px;border-radius:10px;border:1px solid var(--line);font-weight:700;color:var(--sub)}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.chead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.chead button{width:44px;height:44px;border-radius:10px;font-size:22px;color:var(--sub)}
+.chead b{font-size:17px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal .wd{font-size:12px;color:var(--sub);padding-bottom:4px}
+.cal .d{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;background:var(--bg)}
+.cal .d i{font-style:normal;font-size:11px;font-weight:700;color:var(--acc2);line-height:1}
+.cal .d.part{background:var(--soft)}
+.cal .d.full{background:var(--ok);color:#fff}.cal .d.full i{color:#fff}
+.cal .d.now{box-shadow:0 0 0 2px var(--acc2) inset}
+.cal .e{background:none}
+.hist{display:block;width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--line)}
+.hist:first-child{border-top:0}
+.hist small{display:block;color:var(--sub);font-size:12px}
+.hist span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:all .25s;max-width:calc(100% - 32px);text-align:center;z-index:9}
+.toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="hrow">
+<div class="brand"><small>IELTS Reading Practice</small><h1>Reading Voice Coach</h1></div>
+<div class="today"><b id="tdN">0</b> / <span id="tdG">20</span><br>오늘 낭독</div>
+</div>
+<nav class="tabs"><button data-v="rec" class="on">낭독</button><button data-v="log">기록</button></nav>
+</header>
+<main>
+<section id="v-rec" class="view on">
+<div class="goal"><div class="bar"><span id="gBar"></span></div><small id="gTxt">0 / 20회</small></div>
+<div class="card">
+<div class="ch"><h2>낭독 녹음</h2><span class="badge">녹음 1회 10P</span></div>
+<div class="recwrap">
+<button id="recBtn" class="rec" aria-label="녹음 시작"><span></span></button>
+<div><div class="rlbl" id="recLbl">녹음 시작</div><div id="recTime" class="rtime">00:00</div><div id="recSt" class="rst">아무 영어 자료나 펴고, 빨간 버튼을 누른 뒤 소리 내어 읽으세요.</div></div>
+</div>
+<div class="btns"><button class="btn main stop" id="stopBtn" hidden><svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/></svg>멈추고 분석</button><button class="btn ghost" id="resetBtn">초기화</button></div>
+<div class="lang" id="langSeg"><button data-l="en-US">미국식으로 듣기</button><button data-l="en-GB">영국식으로 듣기</button></div>
+<p class="muted">다시 누를 때까지가 한 번의 낭독으로 저장됩니다. 조용한 곳에서 마이크를 입에서 한 뼘 거리에 두면 가장 잘 알아듣습니다. 전원 버튼으로 화면을 잠그면 iPhone이 마이크를 멈출 수 있습니다.</p>
+</div>
+<div class="card">
+<div class="ch"><h2>실제 인식된 낭독</h2><span class="badge" id="wCnt">0 words</span></div>
+<div id="tx" class="tx"><span class="ph">녹음하면 내가 읽은 문장이 여기에 그대로 적힙니다.</span></div>
+<div class="btns"><button class="btn" id="copyBtn" disabled>텍스트 복사</button><button class="btn" id="sayBtn" disabled>원어민 발음으로 듣기</button></div>
+</div>
+<div class="card" id="fbIn" hidden>
+<div class="ch"><h2>음성 인식이 안 될 때</h2></div>
+<p class="muted" style="margin:0 0 10px">아래 칸을 누르고 키보드의 마이크 버튼으로 읽거나, 문장을 붙여 넣은 뒤 분석을 누르세요. 분석은 똑같이 나옵니다.</p>
+<textarea id="fbTxt" rows="5" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:17px;font-family:inherit;background:var(--bg);color:var(--ink)" placeholder="여기에 영어 문장"></textarea>
+<div class="btns"><button class="btn main" id="fbGo">이 문장 분석</button></div>
+</div>
+<div class="card" id="fbCard" hidden>
+<div class="ch"><h2>발음 · 낭독 피드백</h2><span class="badge">읽기 피드백</span></div>
+<div class="stats">
+<div><b id="sWpm">–</b><span>읽기 속도 WPM</span></div>
+<div><b id="sConf">–</b><span>인식 선명도</span></div>
+<div><b id="sUnc">–</b><span>불명확 단어</span></div>
+</div>
+<ul class="fb" id="fbList"></ul>
+<div id="uncChips"></div>
+<p class="muted">음성 인식이 단어를 얼마나 확신했는지와 속도로 만든 학습용 피드백입니다. 음소 하나하나를 재는 전문 발음 채점은 아닙니다. 노란 단어는 눌러서 원어민 발음과 비교해 보세요.</p>
+</div>
+<div class="card" id="gCard" hidden>
+<div class="ch"><h2>문법 오류 교정</h2><span class="badge">Grammar check</span></div>
+<button class="btn main" id="gBtn">문법 검사 및 교정</button>
+<div class="gst" id="gSt">관사, 단·복수, 시제, 주어·동사 일치, 전치사, 어순 등을 검사합니다.</div>
+<div id="gOut"></div>
+<p class="muted">LanguageTool 검사 결과를 씁니다. 검사할 때 문장이 LanguageTool 서버로 전송됩니다. 말할 때 생긴 인식 오류도 문법 오류로 잡힐 수 있습니다.</p>
+</div>
+<div class="card" id="sCard" hidden>
+<div class="ch"><h2>문장 구조 분석</h2><span class="badge">S / V / O / C / M</span></div>
+<div class="legend"><span>S 주어</span><span>V 동사</span><span>O 목적어</span><span>C 보어</span><span>M 수식어</span></div>
+<div id="sOut"></div>
+<p class="muted">품사 분석기로 자동으로 나눈 결과입니다. 긴 문장이나 인식이 틀린 문장은 덩어리가 어긋날 수 있으니 참고용으로 보세요.</p>
+</div>
+</section>
+<section id="v-log" class="view">
+<div class="kpi">
+<div><b id="kTot">0</b><span>총 낭독</span></div>
+<div><b id="kPts">0</b><span>포인트</span></div>
+<div><b id="kWrd">0</b><span>누적 단어</span></div>
+<div><b id="kStk">0</b><span>연속 일수</span></div>
+</div>
+<div class="card"><div class="ch"><h2>하루 목표</h2></div><div class="seg" id="goalSeg"><button data-g="10">10회</button><button data-g="15">15회</button><button data-g="20">20회</button></div></div>
+<div class="card">
+<div class="ch"><h2>월간 달성 달력</h2><span class="badge" id="cDone">0일 달성</span></div>
+<div class="chead"><button id="cPrev" aria-label="이전 달">‹</button><b id="cTitle"></b><button id="cNext" aria-label="다음 달">›</button></div>
+<div class="cal" id="cal"></div>
+<p class="muted">초록: 하루 목표 달성 · 연한 파랑: 연습함 · 파란 테두리: 오늘 · 숫자: 그날 녹음 횟수</p>
+</div>
+<div class="card"><div class="ch"><h2>반복 기록</h2></div><div id="hist"></div><p class="muted">기록을 누르면 그때 읽은 문장과 분석을 다시 볼 수 있습니다.</p></div>
+<div class="btns" id="rstRow"><button class="btn ghost" id="rstBtn">기록 전체 초기화</button></div>
+<div class="btns" id="rstAsk" hidden><span style="align-self:center;font-size:14px;color:var(--bad)">모든 기록을 지울까요? 되돌릴 수 없습니다.</span><button class="btn warn" id="rstYes">지우기</button><button class="btn ghost" id="rstNo">취소</button></div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/compromise@14.10.0/builds/compromise.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const day=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const norm=w=>w.toLowerCase().replace(/[’‘`]/g,"'").replace(/[^a-z0-9']/g,'');
+const clean=w=>w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9']+$/g,'');
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+const K='rvc3';
+let S={goal:20,sessions:[]};
+try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s&&typeof s==='object')S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const syn=window.speechSynthesis||null;let voice=null;
+function pickVoice(){
+if(!syn)return;const vs=syn.getVoices().filter(v=>/^en/i.test(v.lang)),us=v=>/en[-_]US/i.test(v.lang);
+for(const r of[/Premium|Enhanced|Natural|Neural/i,/^(Ava|Samantha|Allison|Susan|Zoe|Evan|Nathan|Tom)\b/i,/Google US English/i,/Aria|Jenny|Guy/i,/Daniel|Serena|Kate|Google UK English/i]){const v=vs.find(v=>r.test(v.name)&&us(v))||vs.find(v=>r.test(v.name));if(v){voice=v;return}}
+voice=vs.find(us)||vs[0]||null;
+}
+if(syn){pickVoice();try{syn.addEventListener('voiceschanged',pickVoice)}catch(e){syn.onvoiceschanged=pickVoice}}
+function say(t,rate=0.9){
+if(!syn){toast('이 브라우저는 음성 재생을 지원하지 않습니다');return}
+if(recording)return;
+if(syn.speaking||syn.pending)syn.cancel();
+const u=new SpeechSynthesisUtterance(t);if(voice){u.voice=voice;u.lang=voice.lang}else u.lang='en-US';u.rate=rate;syn.speak(u);
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+let rec=null,recording=false,doneSegs=[],instSegs=[],interim='',t0=0,timer=null,finished=true,err='',lock=null;
+let view=null;
+function status(m,bad){const e=$('recSt');e.textContent=m;e.classList.toggle('err',!!bad)}
+function tick(){const s=Math.floor((Date.now()-t0)/1000);$('recTime').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function segFrom(r){
+const t=r[0].transcript.trim();if(!t)return null;
+const top=t.split(/\s+/).map(norm),alt=new Set(),pairs={};
+for(let k=1;k<r.length;k++){
+const a=r[k].transcript.trim().split(/\s+/).map(norm);a.forEach(w=>alt.add(w));
+if(a.length===top.length)top.forEach((w,i)=>{if(w&&a[i]&&w!==a[i]&&!pairs[w])pairs[w]=a[i]});
+}
+const unc=r.length>1?top.filter(w=>w&&(!alt.has(w)||pairs[w])):[];
+return{t,c:typeof r[0].confidence==='number'?r[0].confidence:0,u:[...new Set(unc)],p:pairs};
+}
+const ERRMSG={
+'not-allowed':'마이크가 거부됐습니다. Safari 주소창 왼쪽의 "가가" 버튼 → 웹사이트 설정 → 마이크 → 허용으로 바꾼 뒤 새로고침하세요.',
+'service-not-allowed':'iPhone 음성 인식이 꺼져 있습니다. 설정 → 일반 → 키보드 → "받아쓰기 활성화"를 켜고, 설정 → Siri에서 Siri도 켠 뒤 다시 시도하세요.',
+'audio-capture':'마이크를 쓸 수 없습니다. 통화 중이거나 다른 앱이 마이크를 쓰고 있는지 확인하세요.',
+'network':'음성 인식 서버에 연결하지 못했습니다. 인터넷 연결을 확인하세요.',
+'language-not-supported':'이 기기에서 영어 음성 인식을 쓸 수 없습니다. 설정 → 일반 → 키보드 → 받아쓰기 언어에 영어를 추가하세요.'
+};
+let restarts=[],gotAny=false;
+function makeRec(){
+const r=new SR();r.lang=S.lang||'en-US';r.continuous=true;r.interimResults=true;r.maxAlternatives=3;
+r.onaudiostart=()=>{if(!finished)status('마이크가 켜졌습니다. 영어로 읽어 주세요.')};
+r.onresult=e=>{if(finished)return;gotAny=true;const f=[];let it='';for(let i=0;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const sg=segFrom(x);if(sg)f.push(sg)}else it+=' '+x[0].transcript}instSegs=f;interim=it.trim();renderLive();status('듣고 있습니다. 다 읽으면 "멈추고 분석"을 누르세요.')};
+r.onerror=e=>{
+const code=e.error||'unknown';
+if(code==='no-speech'||code==='aborted')return;
+err=(ERRMSG[code]||'음성 인식 오류가 났습니다 ('+code+').');
+status(err,true);
+if(code in ERRMSG){recording=false;setTimeout(finish,300)}
+};
+r.onend=()=>{
+if(finished)return;
+doneSegs=doneSegs.concat(instSegs);instSegs=[];if(interim){doneSegs.push({t:interim,c:0,u:[],p:{}});interim=''}
+if(!recording){finish();return}
+const now=Date.now();restarts=restarts.filter(t=>now-t<4000);restarts.push(now);
+if(restarts.length>6&&!gotAny){err=err||'음성 인식이 계속 끊깁니다. Safari로 열었는지, 받아쓰기가 켜져 있는지 확인하세요.';recording=false;finish();return}
+setTimeout(()=>{if(!recording||finished)return;try{rec.start()}catch(x){try{rec=makeRec();rec.start()}catch(y){err='음성 인식을 다시 켜지 못했습니다. 멈추고 다시 시작해 주세요.';recording=false;finish()}}},120);
+};
+return r;
+}
+function openRec(){rec=makeRec();restarts=[];gotAny=false;rec.start()}
+function startRec(){
+if(!SR){status(noSRmsg(),true);showFallback();return}
+if(syn&&(syn.speaking||syn.pending))syn.cancel();
+doneSegs=[];instSegs=[];interim='';err='';finished=false;recording=true;t0=Date.now();view=null;
+['fbCard','gCard','sCard'].forEach(id=>$(id).hidden=true);
+$('recBtn').classList.add('on');$('recBtn').setAttribute('aria-label','멈추고 분석');$('recTime').textContent='00:00';setRecUI(true);
+$('copyBtn').disabled=$('sayBtn').disabled=true;
+timer=setInterval(tick,250);
+try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}
+$('tx').innerHTML='<span class="ph">마이크를 켜는 중…</span>';
+status('마이크를 켜는 중… 허용을 물으면 "허용"을 누르세요.');
+try{openRec()}
+catch(e){err='음성 인식을 시작하지 못했습니다 ('+(e&&e.name||'오류')+').';recording=false;finish()}
+}
+function noSRmsg(){
+const ua=navigator.userAgent;
+if(/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua))return '앱 안의 브라우저에서는 음성 인식이 안 됩니다. 오른쪽 위 메뉴에서 "Safari로 열기"를 누르세요.';
+if(/CriOS|FxiOS|EdgiOS/i.test(ua))return 'iPhone의 Chrome·Firefox에서는 음성 인식이 안 됩니다. Safari로 열어 주세요.';
+return '이 브라우저는 음성 인식을 지원하지 않습니다. iPhone은 Safari, PC·Android는 Chrome으로 열어 주세요.';
+}
+function showFallback(){$('fbIn').hidden=false}
+function stopRec(){recording=false;status('분석하는 중…');try{rec&&rec.stop()}catch(e){}setTimeout(finish,900)}
+function resetAll(){
+if(recording||!finished){recording=false;finished=true;try{rec&&rec.abort()}catch(e){}rec=null;clearInterval(timer);try{lock&&lock.release()}catch(e){}lock=null}
+if(syn&&(syn.speaking||syn.pending))syn.cancel();
+doneSegs=[];instSegs=[];interim='';view=null;
+$('recBtn').classList.remove('on');$('recTime').textContent='00:00';setRecUI(false);
+$('tx').innerHTML='<span class="ph">녹음하면 내가 읽은 문장이 여기에 그대로 적힙니다.</span>';$('wCnt').textContent='0 words';
+$('copyBtn').disabled=$('sayBtn').disabled=true;
+['fbCard','gCard','sCard'].forEach(id=>$(id).hidden=true);
+status('초기화했습니다. 버튼을 누르고 다시 읽으세요.');scrollTo(0,0);
+}
+function setRecUI(on){$('stopBtn').hidden=!on;$('recLbl').textContent=on?'녹음 중':'녹음 시작'}
+function toSentences(segs){
+const out=[];
+segs.forEach(s=>{
+let t=s.t.replace(/\s+/g,' ').trim();if(!t)return;
+t=t.charAt(0).toUpperCase()+t.slice(1);t=t.replace(/\bi\b/g,'I').replace(/\bi'(m|ll|ve|d)\b/gi,"I'$1");
+(t.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[t]).forEach(p=>{
+p=p.trim();if(!p)return;p=p.charAt(0).toUpperCase()+p.slice(1);if(!/[.!?]$/.test(p))p+='.';
+out.push({t:p,c:s.c,u:s.u||[],p:s.p||{}});
+});
+});
+return out;
+}
+const sentHTML=s=>'<span class="s'+(s.c>0&&s.c<0.6?' low':'')+'">'+s.t.split(' ').map(w=>{const n=norm(w);return n?'<span class="w'+(s.u.includes(n)?' unc':'')+'">'+esc(w)+'</span>':esc(w)}).join(' ')+'</span>';
+const textOf=ss=>ss.map(s=>s.t).join(' ');
+const wc=t=>t.split(/\s+/).filter(w=>norm(w)).length;
+function renderLive(){
+const ss=toSentences(doneSegs.concat(instSegs));
+$('tx').innerHTML=ss.map(sentHTML).join('')+(interim?'<span class="int">'+esc(interim)+'</span>':'')||'<span class="ph">듣고 있습니다…</span>';
+$('wCnt').textContent=wc(textOf(ss)+' '+interim)+' words';
+}
+function finish(){
+if(finished)return;finished=true;recording=false;
+try{rec&&rec.abort()}catch(e){}rec=null;
+clearInterval(timer);$('recBtn').classList.remove('on');$('recBtn').setAttribute('aria-label','녹음 시작');setRecUI(false);
+try{lock&&lock.release()}catch(e){}lock=null;
+const all=doneSegs.concat(instSegs);if(interim)all.push({t:interim,c:0,u:[],p:{}});
+doneSegs=all;instSegs=[];interim='';
+const ss=toSentences(all);
+if(!ss.length){$('tx').innerHTML='<span class="ph">녹음하면 내가 읽은 문장이 여기에 그대로 적힙니다.</span>';$('wCnt').textContent='0 words';status(err||'인식된 말이 없어 기록하지 않았습니다. 마이크 가까이에서 또박또박 읽어 보세요.',true);showFallback();return}
+const sec=Math.max(1,Math.round((Date.now()-t0)/1000)),words=wc(textOf(ss));
+const s={t:Date.now(),d:day(),ss,sec,words,wpm:Math.round(words/(sec/60)),g:null,pts:10};
+S.sessions.push(s);if(S.sessions.length>2000)S.sessions=S.sessions.slice(-2000);save();
+status(err||'저장하고 분석했습니다. +10P',!!err);
+renderGoal();if(todayN()===S.goal)toast('오늘 목표 '+S.goal+'회를 채웠습니다');
+showSession(s);checkGrammar();
+setTimeout(()=>$('fbCard').scrollIntoView({block:'start',behavior:'smooth'}),150);
+}
+function showSession(s){
+view=s;
+$('tx').innerHTML=s.ss.map(sentHTML).join('');$('wCnt').textContent=s.words+' words';
+$('copyBtn').disabled=$('sayBtn').disabled=false;
+const cs=s.ss.map(x=>x.c).filter(c=>c>0),conf=cs.length?Math.round(cs.reduce((a,b)=>a+b,0)/cs.length*100):null;
+const unc=[...new Set(s.ss.flatMap(x=>x.u))];
+const low=s.ss.filter(x=>x.c>0&&x.c<0.6).length;
+$('sWpm').textContent=s.sec?s.wpm:'–';$('sConf').textContent=conf==null?'–':conf+'%';$('sUnc').textContent=unc.length;
+const fb=[];
+if(!s.sec)fb.push('직접 넣은 문장이라 읽기 속도는 재지 않았습니다.');
+else if(s.words<8)fb.push('문장이 짧아 평가가 정확하지 않습니다. 한 문단 이상 이어서 읽어 보세요.');
+else if(s.wpm<100)fb.push('속도가 느린 편입니다('+s.wpm+' WPM). 의미 단위로 끊어 한 덩어리씩 이어 읽으면 120~160 WPM에 가까워집니다.');
+else if(s.wpm<=170)fb.push('속도가 자연스러운 범위입니다('+s.wpm+' WPM). 지금 속도를 유지하면서 강세를 살려 보세요.');
+else fb.push('속도가 빠른 편입니다('+s.wpm+' WPM). 쉼표와 마침표에서 잠깐 멈추면 전달력이 좋아집니다.');
+if(conf!=null)fb.push(conf>=85?'인식 선명도가 높습니다. 단어가 또렷하게 전달되고 있습니다.':conf>=65?'대체로 잘 들리지만 일부 구간이 흐립니다. 노란 줄이 있는 문장을 다시 읽어 보세요.':'인식이 자주 흔들렸습니다. 마이크와 거리를 줄이고 단어 끝소리까지 끝까지 발음해 보세요.');
+if(low)fb.push('불명확하게 들린 문장 '+low+'개는 왼쪽에 노란 줄로 표시했습니다.');
+const pts=[],seen=new Set();
+s.ss.forEach(x=>x.u.forEach(w=>{if(!seen.has(w)&&w.length>1){seen.add(w);pts.push([w,(x.p||{})[w]||''])}}));
+if(!pts.length)s.ss.filter(x=>x.c>0&&x.c<0.75).forEach(x=>x.t.split(' ').map(norm).forEach(w=>{if(!seen.has(w)&&w.length>2&&hard(w)){seen.add(w);pts.push([w,''])}}));
+if(pts.length)fb.push('발음 개선 포인트 '+Math.min(pts.length,10)+'개를 아래에 정리했습니다. 단어를 눌러 원어민 발음을 듣고 따라 해 보세요.');
+else if(conf==null)fb.push('이 브라우저는 인식 확신도를 주지 않아 단어별 발음 포인트를 잡지 못했습니다. PC나 Android의 Chrome에서 더 자세히 나옵니다.');
+else fb.push('헷갈린 단어가 없습니다. 다음엔 조금 더 빠르게, 강세를 살려 읽어 보세요.');
+$('fbList').innerHTML=fb.map(x=>'<li>'+esc(x)+'</li>').join('');
+$('uncChips').innerHTML=pts.slice(0,10).map(([w,a])=>'<div class="pt"><button class="wchip" data-say="'+esc(w)+'">'+esc(w)+'</button><div>'+(a?'<small>인식기가 <b>'+esc(a)+'</b>(으)로도 들었습니다</small>':'')+'<p>'+esc(tip(w,a))+'</p></div></div>').join('');
+$('fbCard').hidden=false;
+$('gCard').hidden=false;$('gOut').innerHTML='';
+if(s.g)renderGrammar(s.g);else{$('gSt').textContent='관사, 단·복수, 시제, 주어·동사 일치, 전치사, 어순 등을 검사합니다.';$('gBtn').disabled=false}
+renderStructure(s.ss);
+}
+const T={
+rl:'R과 L: R은 혀끝을 어디에도 닿지 않게 뒤로 살짝 말고 입술을 둥글게, L은 혀끝을 윗니 뒤 잇몸에 확실히 붙였다 떼세요.',
+fp:'F: 윗니를 아랫입술에 살짝 얹고 바람을 내보내세요. P처럼 두 입술을 닫으면 안 됩니다.',
+vb:'V: 윗니를 아랫입술에 대고 목을 울리며 소리 내세요. B처럼 두 입술을 붙이지 마세요.',
+th:'TH: 혀끝을 윗니와 아랫니 사이로 살짝 내밀고 바람을 내보내세요. ㅅ·ㄷ·ㄸ으로 바꾸지 않는 것이 핵심입니다.',
+z:'Z: S 소리에 목 울림을 더한 소리입니다. ㅈ처럼 혀를 입천장에 붙이지 마세요.',
+s:'끝소리 -s가 약했습니다. 복수형·3인칭 -s는 단어 끝에서 /s/나 /z/를 분명히 내 주세요.',
+ed:'끝소리 -ed가 약했습니다. -ed는 앞소리에 따라 /t/, /d/, /ɪd/로 끝까지 발음해야 과거형으로 들립니다.',
+end:'단어 끝 자음이 약했습니다. 끝 자음 뒤에 "으"를 붙이지 말고, 짧고 분명하게 닫아 주세요.',
+iy:'모음 길이: 짧은 i(ship, live)와 긴 ee(sheep, leave)를 구분하세요. 긴 소리는 입을 옆으로 당기고 길게 냅니다.',
+st:'강세: 이 단어의 강세 음절을 더 길고 크게, 나머지 음절은 약하게 줄여 읽어 보세요. 원어민 발음을 듣고 리듬을 따라 하세요.'
+};
+const has=(w,re)=>re.test(w);
+function hard(w){return /th|r|l|v|f|z|ed$|[^s]s$/.test(w)}
+function tip(w,a){
+if(a){
+const x=w+' '+a;
+if((has(w,/r/)&&has(a,/l/)||has(w,/l/)&&has(a,/r/))&&w.replace(/[rl]/g,'')===a.replace(/[rl]/g,''))return T.rl;
+if(has(x,/th/)&&(has(w,/th/)!==has(a,/th/)))return T.th;
+if(w.replace(/f/g,'p')===a.replace(/f/g,'p')&&w!==a)return T.fp;
+if(w.replace(/v/g,'b')===a.replace(/v/g,'b')&&w!==a)return T.vb;
+if(w.replace(/z/g,'j')===a.replace(/z/g,'j')||w.replace(/z/g,'s')===a.replace(/z/g,'s'))return T.z;
+if(w===a+'s'||w===a+'es'||a===w+'s'||a===w+'es')return T.s;
+if(w===a+'ed'||w===a+'d'||a===w+'ed'||a===w+'d')return T.ed;
+if(a.length<w.length&&w.startsWith(a))return T.end;
+if(has(x,/ee|ea/)&&has(x,/i/))return T.iy;
+if(has(w,/r/)&&has(a,/l/)||has(w,/l/)&&has(a,/r/))return T.rl;
+}
+if(has(w,/th/))return T.th;
+if(has(w,/ed$/))return T.ed;
+if(has(w,/v/))return T.vb;
+if(has(w,/f|ph/))return T.fp;
+if(has(w,/r/)&&has(w,/l/))return T.rl;
+if(has(w,/z/))return T.z;
+if(has(w,/[^s]s$/))return T.s;
+if(has(w,/r|l/))return T.rl;
+return T.st;
+}
+const CAT={GRAMMAR:'문법',TYPOS:'철자',CONFUSED_WORDS:'혼동하기 쉬운 단어',COLLOCATIONS:'어울리는 표현',REDUNDANCY:'불필요한 반복',STYLE:'문체',SEMANTICS:'의미',NONSTANDARD_PHRASES:'비표준 표현',MISC:'기타'};
+async function checkGrammar(){
+if(!view)return;const s=view,text=textOf(s.ss);
+$('gBtn').disabled=true;$('gSt').textContent='검사하는 중…';$('gOut').innerHTML='';
+try{
+const body=new URLSearchParams({text,language:'en-US',disabledCategories:'CASING,TYPOGRAPHY,PUNCTUATION'});
+const r=await fetch('https://api.languagetool.org/v2/check',{method:'POST',body});
+if(!r.ok)throw new Error(r.status);
+const j=await r.json();
+s.g={text,m:(j.matches||[]).filter(m=>m.replacements&&m.replacements.length).map(m=>({o:m.offset,l:m.length,msg:m.shortMessage||m.message,long:m.message,rep:m.replacements.slice(0,3).map(x=>x.value),cat:(m.rule&&m.rule.category&&m.rule.category.id)||'MISC'}))};
+save();if(view===s)renderGrammar(s.g);
+}catch(e){$('gSt').textContent='검사 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';$('gBtn').disabled=false}
+}
+function renderGrammar(g){
+$('gBtn').disabled=false;$('gBtn').textContent='다시 검사';
+if(!g.m.length){$('gSt').textContent='문법 오류를 찾지 못했습니다.';$('gOut').innerHTML='<div class="corr"><small>그대로 좋습니다</small>'+esc(g.text)+'</div>';return}
+$('gSt').textContent='오류 '+g.m.length+'곳을 찾았습니다. 빨간 부분이 고칠 곳입니다.';
+let h='',p=0;const ms=[...g.m].sort((a,b)=>a.o-b.o);
+ms.forEach(m=>{if(m.o<p)return;h+=esc(g.text.slice(p,m.o))+'<mark>'+esc(g.text.substr(m.o,m.l))+'</mark>';p=m.o+m.l});h+=esc(g.text.slice(p));
+let fixed=g.text;[...ms].sort((a,b)=>b.o-a.o).forEach(m=>{fixed=fixed.slice(0,m.o)+m.rep[0]+fixed.slice(m.o+m.l)});
+$('gOut').innerHTML='<div class="gtext">'+h+'</div>'+ms.map(m=>'<div class="gi"><div class="ty">'+esc(CAT[m.cat]||'기타')+'</div><div class="fix"><s>'+esc(g.text.substr(m.o,m.l)||'(빠짐)')+'</s> → <b>'+esc(m.rep[0]||'(삭제)')+'</b>'+(m.rep.length>1?' <span style="color:var(--sub);font-size:13px">또는 '+m.rep.slice(1).map(esc).join(', ')+'</span>':'')+'</div><p>'+esc(m.long)+'</p></div>').join('')+'<div class="corr"><small>교정한 문장</small><span id="fixedT">'+esc(fixed)+'</span></div><div class="btns"><button class="btn" data-say-fixed>교정문 듣기</button><button class="btn" data-copy-fixed>교정문 복사</button></div>';
+}
+const COP=new Set('am is are was were be been being become becomes became seem seems seemed look looks looked feel feels felt sound sounds remain remains remained get gets got stay stays stayed appear appears appeared'.split(' '));
+const SUB=new Set('when if because although though while since after before unless until as once whereas'.split(' '));
+const CO=new Set('and but or so yet'.split(' '));
+const THINK=new Set('think thought believe know knew feel felt guess say said hope wish suppose realize realise mean'.split(' '));
+const SUBJ=new Set('i you he she we they it there'.split(' '));
+const ROLE={S:'주어',V:'동사',O:'목적어',C:'보어',M:'수식어',J:'연결'};
+const Wd=s=>new Set(s.split(' '));
+const PREP=Wd('about above across after against along among around at behind below beneath beside between beyond by despite down during except for from in inside into like near of off on onto out outside over past through throughout to toward towards under up upon with within without');
+const DET=Wd('a an the this that these those my your his her its our their some any no every each many much few several all both another other');
+const PRON=Wd('i you he she it we they me him us them someone something everyone everything people nobody nothing there myself yourself');
+const BE=Wd('am is are was were be been being');
+const AUXW=Wd('have has had do does did');
+const MOD=Wd('will would shall should can could may might must');
+const ADV=Wd('very really also just often always usually still already too quite then now here sometimes never ever even only almost again soon well much more most');
+const QW=Wd('what where who why how which whose whom');
+const VB=Wd('make take give get go come know think see look want use find tell ask work seem feel try leave call keep let begin show hear play run move live believe bring happen write provide sit stand lose pay meet include continue set learn change lead understand watch follow stop create speak read allow add spend grow open walk win offer remember love consider appear buy wait serve die send expect build stay fall cut reach remain suggest raise pass sell require report decide pull explain hope develop carry break receive agree support hit produce eat cover catch draw choose cause point listen study improve reduce increase help need like say put mean turn start enjoy travel visit prefer finish plan practice practise affect protect prevent spread absorb invest argue claim become hold drive talk solve check describe compare discuss share save cook clean join miss teach fly sleep wear rise pick fail enter apply arrive belong depend focus manage notice prepare realise realize recommend reply search seek treat worry exist matter vary differ deal contain hate imagine introduce mention order own present publish recognise recognize relax repeat rest return review stress succeed survive test touch train trust wish wonder record memorize memorise pronounce correct');
+const IRR={said:'say',made:'make',took:'take',taken:'take',gave:'give',given:'give',got:'get',gotten:'get',went:'go',gone:'go',came:'come',knew:'know',known:'know',thought:'think',saw:'see',seen:'see',found:'find',told:'tell',felt:'feel',left:'leave',kept:'keep',began:'begin',begun:'begin',brought:'bring',wrote:'write',written:'write',stood:'stand',lost:'lose',paid:'pay',met:'meet',led:'lead',understood:'understand',spoke:'speak',spoken:'speak',grew:'grow',grown:'grow',won:'win',bought:'buy',fell:'fall',fallen:'fall',sent:'send',built:'build',held:'hold',ran:'run',became:'become',done:'do',ate:'eat',eaten:'eat',drove:'drive',taught:'teach',flew:'fly',slept:'sleep',wore:'wear',rose:'rise',chose:'choose',broke:'break',drew:'draw',caught:'catch',sat:'sit',spent:'spend',meant:'mean',heard:'hear',read:'read'};
+function vbase(w){if(VB.has(w))return w;if(IRR[w])return IRR[w];
+for(const [suf,add] of [['ies','y'],['ied','y'],['ing',''],['ing','e'],['es',''],['ed',''],['ed','e'],['s','']]){
+if(w.length>suf.length+2&&w.endsWith(suf)){let b=w.slice(0,-suf.length)+add;if(VB.has(b))return b;if(suf==='ing'||suf==='ed'){const d=b.slice(0,-1);if(b.length>2&&b[b.length-1]===b[b.length-2]&&VB.has(d))return d}}
+}return null}
+function ownTerms(sent){
+const toks=sent.split(/\s+/).filter(Boolean),out=[];
+toks.forEach((tok,i)=>{
+const n=norm(tok).replace(/'/g,''),g=new Set(),prev=out[i-1];
+if(PREP.has(n)&&!(prev&&prev.g.has('Determiner')))g.add('Preposition');
+else if(SUB.has(n)||CO.has(n))g.add('Conjunction');
+else if(QW.has(n))g.add('QuestionWord');
+else if(DET.has(n))g.add('Determiner');
+else if(PRON.has(n))g.add('Pronoun');
+else if(BE.has(n)){g.add('Copula');g.add('Verb')}
+else if(MOD.has(n)){g.add('Modal');g.add('Verb')}
+else if(AUXW.has(n)){g.add('Auxiliary');g.add('Verb')}
+else if(n==='not'||n==='never'||/nt$/.test(n)&&tok.includes("'"))g.add('Negative');
+else if(ADV.has(n)||n.length>4&&n.endsWith('ly'))g.add('Adverb');
+else{
+const b=vbase(n),pv=prev&&prev.n,afterDet=prev&&(prev.g.has('Determiner')||prev.g.has('Preposition')&&pv!=='to');
+if(b&&!afterDet){
+if(n.endsWith('ing'))g.add(prev&&(BE.has(pv)||prev.g.has('Adverb'))?'Verb':'Gerund');
+else g.add('Verb');
+}else if(prev&&(prev.g.has('Pronoun')&&SUBJ.has(pv)||prev.g.has('Noun'))&&!out.some(x=>x.g.has('Verb'))&&(n.length>4&&n.endsWith('ed')||SUBJ.has(pv)))g.add('Verb');
+else g.add('Noun');
+}
+if(n==='to'&&i+1<toks.length&&vbase(norm(toks[i+1])))g.add('Particle');
+out.push({w:tok+' ',n,g});
+});
+return out;
+}
+function terms(sent){
+if(window.nlp){try{const r=window.nlp(sent).json()[0];if(r)return r.terms.map(t=>({w:(t.pre||'')+t.text+(t.post||''),n:(t.normal||t.text).toLowerCase(),g:new Set(t.tags)}))}catch(e){}}
+return ownTerms(sent);
+}
+const isV=t=>t.g.has('Verb')&&!t.g.has('Gerund')&&!t.g.has('Participle')||t.g.has('Modal')||t.g.has('Auxiliary')||t.g.has('Copula');
+const isPrep=t=>t.g.has('Preposition')&&!t.g.has('Particle');
+const clause=(T,k)=>SUB.has(T[k].n)&&T.slice(k+1).some(isV);
+function chunks(T){
+const out=[],push=(a,r,l)=>{if(a.length)out.push([a.map(t=>t.w).join('').trim(),r,l])};
+let i=0;
+while(i<T.length){
+const t=T[i];
+if(SUB.has(t.n)||isPrep(t)||(t.g.has('Adverb')&&/,\s*$/.test(t.w))||t.g.has('Conjunction')&&!CO.has(t.n)){
+let j=i;while(j<T.length&&!/,\s*$/.test(T[j].w))j++;
+if(j<T.length-1){push(T.slice(i,j+1),'M',SUB.has(t.n)?'부사절':null);i=j+1;continue}
+if(SUB.has(t.n)){
+let v1=-1;for(let k=i+1;k<T.length;k++)if(isV(T[k])){v1=k;break}
+let cut=-1;if(v1>0)for(let k=v1+1;k<T.length-1;k++){
+const t2=T[k];if(!(SUBJ.has(t2.n)||t2.g.has('Pronoun')||t2.g.has('Determiner')||t2.g.has('Possessive')))continue;
+let m=k+1;while(m<T.length&&(T[m].g.has('Noun')||T[m].g.has('Adjective'))&&!isV(T[m]))m++;
+if(m<T.length&&isV(T[m])&&(m>k+1||!t2.g.has('Determiner'))){cut=k;break}}
+if(cut>0){push(T.slice(i,cut),'M','부사절');i=cut;continue}
+}
+}
+if(CO.has(t.n)&&i===0){push([t],'J');i++;continue}
+break;
+}
+let v=-1;for(let k=i;k<T.length;k++){if(isV(T[k])&&!(k>0&&T[k-1].n==='to')){v=k;break}}
+if(v<0){push(T.slice(i),'M','동사 없음');return out}
+let vs=v;while(vs>i&&T[vs-1].g.has('Adverb'))vs--;
+if(vs>i)push(T.slice(i,vs),'S');
+let e=v;while(e+1<T.length&&(isV(T[e+1])||T[e+1].g.has('Negative')||T[e+1].g.has('Adverb')&&e+2<T.length&&isV(T[e+2])||T[e+1].g.has('Particle')&&T[e+1].n!=='to'||T[e+1].g.has('Participle')))e++;
+const verbs=T.slice(vs,e+1);push(verbs,'V');
+const cop=verbs.some(t=>COP.has(t.n));
+let k=e+1,first=true;
+const lastV=verbs.filter(t=>!t.g.has('Adverb')&&!t.g.has('Negative')).pop(),lb=lastV&&(vbase(lastV.n)||lastV.n);
+if(lb&&THINK.has(lb)&&k<T.length&&T[k].n!=='that'&&T.slice(k+1).some(isV)){push(T.slice(k),'O','명사절 (that 생략)');return out}
+while(k<T.length){
+const t=T[k];
+if(CO.has(t.n)&&k+1<T.length){
+const rest=T.slice(k+1),r0=rest[0];
+if(isV(r0)||SUBJ.has(r0.n)||r0.g.has('Pronoun')&&rest.length>1&&isV(rest[1])){push([t],'J');out.push(...chunks(rest));return out}
+}
+if(t.n==='that'||clause(T,k)||t.g.has('QuestionWord')){
+const rel=!first&&!SUB.has(t.n);const role=(!first||SUB.has(t.n))?'M':(cop?'C':'O');push(T.slice(k),role,SUB.has(t.n)?'부사절':rel?'관계절':'명사절');return out;
+}
+let j=k+1;
+const startTo=t.n==='to'&&k+1<T.length&&T[k+1].g.has('Verb'),startPrep=!startTo&&t.g.has('Preposition');
+while(j<T.length&&!isPrep(T[j])&&!CO.has(T[j].n)&&!clause(T,j)&&!(T[j].n==='to'&&j+1<T.length&&T[j+1].g.has('Verb'))&&!/,\s*$/.test(T[j-1].w))j++;
+const seg=T.slice(k,j);
+if(startPrep)push(seg,'M');
+else if(startTo)push(seg,first&&!cop?'O':'M','to부정사');
+else if(seg.every(x=>x.g.has('Adverb')))push(seg,'M');
+else push(seg,cop?'C':'O');
+first=false;k=j;
+}
+return out;
+}
+function merge(cs){const o=[];cs.forEach(c=>{const p=o[o.length-1];if(p&&p[1]===c[1]&&/^(and|or|but) /i.test(c[0])&&!c[2])p[0]+=' '+c[0];else o.push(c.slice())});return o}
+function renderStructure(ss){
+$('sCard').hidden=false;
+$('sOut').innerHTML=ss.slice(0,30).map(s=>{
+const T=terms(s.t);if(!T||!T.length)return'';
+return'<div class="st"><div class="cks">'+merge(chunks(T)).map(([t,r,l])=>'<span class="ck r-'+r+'">'+esc(t)+'<em>'+(r==='J'?'':r+' ')+esc(l||ROLE[r])+'</em></span>').join('')+'</div></div>';
+}).join('');
+}
+const todayN=()=>S.sessions.filter(s=>s.d===day()).length;
+function renderGoal(){const n=todayN();$('tdN').textContent=n;$('tdG').textContent=S.goal;$('gTxt').textContent=n+' / '+S.goal+'회';$('gBar').style.width=Math.min(100,n/S.goal*100)+'%'}
+function streak(){const set=new Set(S.sessions.map(s=>s.d));const d=new Date();if(!set.has(day(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(day(d))){n++;d.setDate(d.getDate()-1)}return n}
+let cy=new Date().getFullYear(),cm=new Date().getMonth();
+function renderLog(){
+const ss=S.sessions;
+$('kTot').textContent=ss.length;$('kPts').textContent=ss.reduce((a,s)=>a+(s.pts||10),0);$('kWrd').textContent=ss.reduce((a,s)=>a+(s.words||0),0);$('kStk').textContent=streak();
+document.querySelectorAll('#goalSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.g===S.goal));
+const cnt={};ss.forEach(s=>cnt[s.d]=(cnt[s.d]||0)+1);
+$('cTitle').textContent=cy+'년 '+(cm+1)+'월';
+const first=new Date(cy,cm,1).getDay(),dim=new Date(cy,cm+1,0).getDate(),td=day();let full=0;
+let h='일월화수목금토'.split('').map(x=>'<div class="wd">'+x+'</div>').join('');
+for(let i=0;i<first;i++)h+='<div class="d e"></div>';
+for(let d=1;d<=dim;d++){const k=day(new Date(cy,cm,d)),n=cnt[k]||0;if(n>=S.goal)full++;h+='<div class="d'+(n>=S.goal?' full':n?' part':'')+(k===td?' now':'')+'">'+d+(n?'<i>'+n+'</i>':'')+'</div>'}
+$('cal').innerHTML=h;$('cDone').textContent=full+'일 달성';
+const hs=ss.slice(-50).reverse();
+$('hist').innerHTML=hs.length?hs.map(s=>{const d=new Date(s.t);return'<button class="hist" data-t="'+s.t+'"><small>'+(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' · '+s.words+' words · '+(s.sec?s.wpm:'–')+' WPM'+(s.g?' · 문법 오류 '+s.g.m.length:'')+'</small><span>'+esc(textOf(s.ss))+'</span></button>'}).join(''):'<p class="muted" style="margin:0">아직 기록이 없습니다.</p>';
+}
+function show(v){
+if(recording)return toast('멈추고 분석을 먼저 눌러 주세요');
+document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+if(v==='log')renderLog();scrollTo(0,0);
+}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('복사했습니다')}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('복사했습니다')}catch(x){toast('복사하지 못했습니다')}a.remove()}}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+$('recBtn').addEventListener('click',()=>{if(!finished)stopRec();else startRec()});
+$('stopBtn').addEventListener('click',()=>{if(!finished)stopRec()});
+$('resetBtn').addEventListener('click',resetAll);
+$('fbGo').addEventListener('click',()=>{
+const t=$('fbTxt').value.replace(/\s+/g,' ').trim();if(wc(t)<2){toast('두 단어 이상 넣어 주세요');return}
+const ss=toSentences([{t,c:0,u:[],p:{}}]);
+const s={t:Date.now(),d:day(),ss,sec:0,words:wc(t),wpm:0,g:null,pts:10};
+S.sessions.push(s);save();renderGoal();status('저장하고 분석했습니다. +10P');showSession(s);checkGrammar();
+setTimeout(()=>$('fbCard').scrollIntoView({block:'start',behavior:'smooth'}),150);
+});
+$('tx').addEventListener('click',e=>{const w=e.target.closest('.w');if(w&&!recording)say(clean(w.textContent),0.8)});
+$('copyBtn').addEventListener('click',()=>view&&copy(textOf(view.ss)));
+$('sayBtn').addEventListener('click',()=>view&&say(textOf(view.ss)));
+$('gBtn').addEventListener('click',checkGrammar);
+document.addEventListener('click',e=>{
+const s=e.target.closest('[data-say]');if(s)say(s.dataset.say,0.8);
+if(e.target.closest('[data-say-fixed]'))say($('fixedT').textContent);
+if(e.target.closest('[data-copy-fixed]'))copy($('fixedT').textContent);
+});
+$('hist').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const s=S.sessions.find(x=>x.t===+b.dataset.t);if(!s)return;show('rec');showSession(s);status('기록을 불러왔습니다.')});
+$('goalSeg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;S.goal=+b.dataset.g;save();renderGoal();renderLog()});
+$('cPrev').addEventListener('click',()=>{if(--cm<0){cm=11;cy--}renderLog()});
+$('cNext').addEventListener('click',()=>{if(++cm>11){cm=0;cy++}renderLog()});
+$('rstBtn').addEventListener('click',()=>{$('rstRow').hidden=true;$('rstAsk').hidden=false});
+$('rstNo').addEventListener('click',()=>{$('rstRow').hidden=false;$('rstAsk').hidden=true});
+$('rstYes').addEventListener('click',()=>{S.sessions=[];save();$('rstRow').hidden=false;$('rstAsk').hidden=true;renderGoal();renderLog();toast('기록을 지웠습니다')});
+const paintLang=()=>document.querySelectorAll('#langSeg button').forEach(b=>b.classList.toggle('on',b.dataset.l===(S.lang||'en-US')));
+$('langSeg').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b||recording)return;S.lang=b.dataset.l;save();paintLang()});
+paintLang();renderGoal();
+if(!SR){status(noSRmsg(),true);showFallback()}
+}
+</script>
+</body>
+  </html>
