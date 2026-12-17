@@ -118,3 +118,59 @@ goalBar();todayReset();recTips();decorate();var so=document.getElementById('sOut
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+(function(){
+function toast(m){var t=document.getElementById('toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(window.__tt2);window.__tt2=setTimeout(function(){t.classList.remove('on')},3000)}
+var syn=window.speechSynthesis||null;
+function pickV(){if(!syn)return null;var en=syn.getVoices().filter(function(v){return /^en[-_]US/i.test(v.lang)});var p=en.filter(function(v){return /Samantha|Alex|Aaron|Nicky|Fred|Google US English|Aria|Jenny|Guy/i.test(v.name)&&v.localService!==false});return p[0]||en.filter(function(v){return v.default})[0]||en[0]||null}
+if(syn){syn.getVoices();try{syn.addEventListener('voiceschanged',function(){})}catch(e){}}
+function speak(text,rate){
+if(!syn){toast('이 브라우저는 음성 재생을 지원하지 않습니다');return}
+text=(text||'').trim();if(!text)return;
+var u=new SpeechSynthesisUtterance(text);u.lang='en-US';var v=pickV();if(v)u.voice=v;u.rate=rate||0.9;u.volume=1;u.pitch=1;
+var started=false;u.onstart=function(){started=true};
+var busy=syn.speaking||syn.pending;
+if(busy){syn.cancel();setTimeout(function(){syn.speak(u)},150)}else{try{syn.resume()}catch(e){}syn.speak(u)}
+setTimeout(function(){if(!started&&!syn.speaking)toast('소리가 안 나면 iPhone 옆 무음 스위치를 끄고 음량을 올린 뒤 다시 눌러 주세요.')},1800);
+}
+function recOn(){var b=document.getElementById('recBtn');return b&&b.classList.contains('on')}
+document.addEventListener('click',function(e){
+if(recOn())return;
+var t=e.target,el;
+if(el=t.closest('[data-say]'))speak(el.dataset.say,0.8);
+else if(t.closest('[data-say-fixed]')){var f=document.getElementById('fixedT');if(f)speak(f.textContent,0.9)}
+else if(el=t.closest('#tx .w'))speak(el.textContent.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9']+$/g,''),0.8);
+else if(t.closest('#sayBtn')){var tx=document.getElementById('tx');if(tx)speak(tx.textContent,0.9)}
+else return;
+e.stopImmediatePropagation();
+},true);
+function claudeBtn(){
+var g=document.getElementById('gBtn');if(!g||document.getElementById('claudeBtn'))return;
+var w=document.createElement('div');w.className='btns';
+w.innerHTML='<button class="btn main" id="claudeBtn" style="flex:1">Claude에게 IELTS 첨삭 받기</button>';
+g.parentNode.insertBefore(w,g.nextSibling);
+var p=document.createElement('p');p.className='muted';p.textContent='규칙 검사는 정해진 실수만 잡습니다. 의미가 어색한 문장, 어순, 표현까지 채점관처럼 보려면 위 버튼을 누르세요. 말한 문장이 Claude에 바로 들어갑니다.';
+w.parentNode.insertBefore(p,w.nextSibling);
+document.getElementById('claudeBtn').addEventListener('click',function(){
+var tx=document.getElementById('tx'),text=tx?tx.textContent.trim():'';
+if(!text||/녹음하면|듣고 있습니다/.test(text)){toast('먼저 낭독을 녹음해 주세요');return}
+var ref=(document.getElementById('refTxt')||{}).value||'';
+var q='너는 IELTS Speaking 공식 채점관이야. 아래는 내가 영어로 말한 내용을 음성 인식으로 받아 적은 거야 (인식 오류가 섞여 있을 수 있어).\n\n'+
+'1) 문장마다 문법·어휘·어순·연결어 오류를 하나도 빠짐없이 지적하고, 왜 틀렸는지 한국어로 설명한 뒤 고친 문장을 줘.\n'+
+'2) 의미가 통하지 않는 부분은 내가 하려던 말을 추측해서 자연스러운 영어로 다시 써 줘.\n'+
+'3) Fluency & Coherence, Lexical Resource, Grammatical Range & Accuracy 각각의 예상 밴드 점수와 근거를 줘.\n'+
+'4) 같은 내용을 밴드 7.5 수준으로 다시 말한 모범 답안을 줘.\n'+
+'5) 내가 반복해서 틀리는 패턴 3가지를 정리해 줘.\n\n'+
+(ref.trim()?'[내가 읽으려던 원문]\n'+ref.trim()+'\n\n':'')+
+'[내가 말한 내용]\n'+text;
+try{navigator.clipboard&&navigator.clipboard.writeText(q)}catch(e){}
+location.href='https://claude.ai/new?q='+encodeURIComponent(q);
+});
+}
+function sayHint(){
+var b=document.getElementById('sayBtn');if(!b||document.getElementById('sayHint'))return;
+var p=document.createElement('p');p.id='sayHint';p.className='muted';p.textContent='소리가 안 나면 iPhone 옆 무음 스위치를 끄고 음량을 올려 주세요. 녹음 중에는 재생되지 않습니다.';
+b.parentNode.parentNode.appendChild(p);
+}
+function init(){claudeBtn();sayHint()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
